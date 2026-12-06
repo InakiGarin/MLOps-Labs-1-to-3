@@ -1,3 +1,5 @@
+"""Tests for the FastAPI application."""
+
 import io
 
 import pytest
@@ -9,11 +11,15 @@ from api.api import app
 
 @pytest.fixture
 def client():
-    return TestClient(app)
+    """Create a test client and run the application lifespan."""
+
+    with TestClient(app) as test_client:
+        yield test_client
 
 
 def create_test_image():
-    """Creates an image in memory and returns its JPEG bytes."""
+    """Create an image in memory and return its JPEG bytes."""
+
     image = Image.new("RGB", (100, 100))
 
     image_bytes = io.BytesIO()
@@ -34,7 +40,12 @@ def test_health(client):
     response = client.get("/health")
 
     assert response.status_code == 200
-    assert response.json() == {"status": "ok"}
+
+    data = response.json()
+
+    assert data["status"] == "ok"
+    assert data["model"]["version"] == "2"
+    assert data["model"]["registered_model"]
 
 
 def test_predict(client):
@@ -46,7 +57,7 @@ def test_predict(client):
     )
 
     assert response.status_code == 200
-    assert response.json()["prediction"] in ["cat", "dog"]
+    assert response.json()["prediction"] in client.app.state.class_labels
 
 
 def test_predict_invalid_image(client):
