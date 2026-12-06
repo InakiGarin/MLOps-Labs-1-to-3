@@ -3,8 +3,6 @@
 ![Python](https://img.shields.io/badge/Python-3.13-blue)
 ![Framework](https://img.shields.io/badge/FastAPI-API-green)
 ![Tests](https://img.shields.io/badge/Tests-12%20passed-success)
-
-<!-- GitHub Actions status badge -->
 ![CI](https://github.com/InakiGarin/MLOps-Labs-1-to-3/actions/workflows/CI.yml/badge.svg)
 
 ## Project Description
@@ -51,6 +49,7 @@ MLOps-Labs-1-to-3/
 │   └── test_image_classifier.py
 │
 ├── .python-version
+├── .gitignore
 ├── Makefile
 ├── pyproject.toml
 ├── uv.lock
@@ -185,14 +184,15 @@ make all
 
 The project uses **GitHub Actions** to automate code quality checks and testing.
 
-The CI workflow is triggered by repository pushes and pull requests. It executes the following steps:
+The CI workflow is triggered by repository pushes and pull requests to the `main` branch. It executes the following steps:
 
 1. Checks out the repository.
 2. Installs uv.
-3. Installs project dependencies.
-4. Checks code formatting using Black.
-5. Analyzes code quality using Pylint.
-6. Runs automated tests using pytest.
+3. Sets up Python 3.13.
+4. Installs project dependencies.
+5. Checks code formatting using Black.
+6. Analyzes code quality using Pylint.
+7. Runs automated tests using pytest.
 
 The workflow status is displayed in the badge at the top of this README.
 
