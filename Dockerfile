@@ -21,6 +21,7 @@ COPY --from=builder /app/.venv /app/.venv
 COPY api/ ./api/
 COPY mylib/ ./mylib/
 COPY templates/ ./templates/
+COPY model/ ./model/
 
 RUN useradd --create-home appuser && \
     chown -R appuser:appuser /app
