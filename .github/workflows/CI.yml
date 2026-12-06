@@ -94,3 +94,13 @@ jobs:
       - name: Deploy backend to Render
         run: |
           curl -X POST "${{ secrets.RENDER_DEPLOY_HOOK_URL }}"
+
+  deploy-gui:
+    needs: deploy-backend
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    steps:
+      - name: Deploy GUI to Render
+        run: |
+          curl -X POST "${{ secrets.RENDER_GUI_DEPLOY_HOOK_URL }}"
