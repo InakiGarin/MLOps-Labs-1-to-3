@@ -3,23 +3,25 @@
 ![Python](https://img.shields.io/badge/Python-3.13-blue)
 ![Framework](https://img.shields.io/badge/FastAPI-API-green)
 ![GUI](https://img.shields.io/badge/Gradio-Frontend-orange)
-![Tests](https://img.shields.io/badge/Tests-12%20passed-success)
+![Model](https://img.shields.io/badge/Model-MobileNetV2-blue)
+![ONNX](https://img.shields.io/badge/Inference-ONNX-purple)
+![Tests](https://img.shields.io/badge/Tests-13%20passed-success)
 ![CI](https://github.com/InakiGarin/MLOps-Labs-1-to-3/actions/workflows/CI.yml/badge.svg)
 
 ## Project Description
 
 This repository contains the practical assignments for the **Machine Learning Operations (MLOps)** course.
 
-The first two labs focus on implementing an image classification application and establishing a complete CI/CD pipeline using GitHub Actions, Docker, and Render.
+The project evolves from a basic image classification application into a complete machine learning application with model training, experiment tracking, model optimization, ONNX inference and automated deployment.
 
 The application provides four main components:
 
-- **Machine Learning Logic:** randomly predicts whether an input image belongs to the `cat` or `dog` class and provides image resizing functionality.
-- **Command-Line Interface (CLI):** allows users to interact with the application through terminal commands.
+- **Machine Learning Logic:** performs image preprocessing and classification using a trained MobileNetV2 model exported to ONNX. It also provides image resizing functionality.
+- **Command-Line Interface (CLI):** allows users to classify and resize images through terminal commands.
 - **REST API:** provides HTTP endpoints using FastAPI to classify and resize images.
 - **Graphical User Interface (GUI):** provides a web interface built with Gradio to upload images and obtain predictions through the REST API.
 
-The classification model is intentionally a random baseline. Therefore, predictions are randomly selected from the available classes and are not based on an actual trained model.
+The image classification task uses the **Oxford-IIIT Pet Dataset**, containing 37 categories of cats and dogs.
 
 ## Project Structure
 
@@ -42,6 +44,11 @@ MLOps-Labs-1-to-3/
 │   ├── app.py
 │   └── requirements.txt
 │
+├── model/
+│   ├── class_labels.json
+│   ├── metadata.json
+│   └── model.onnx
+│
 ├── mylib/
 │   ├── __init__.py
 │   └── image_classifier.py
@@ -54,6 +61,14 @@ MLOps-Labs-1-to-3/
 │   ├── test_cli.py
 │   └── test_image_classifier.py
 │
+├── training/
+│   ├── __init__.py
+│   ├── model.py
+│   ├── prepare_data.py
+│   ├── select_model.py
+│   └── train.py
+│
+├── .env.example
 ├── .python-version
 ├── .gitignore
 ├── Dockerfile
@@ -69,6 +84,8 @@ MLOps-Labs-1-to-3/
 - [uv](https://docs.astral.sh/uv/)
 - GNU Make
 - Docker (for containerization)
+
+Training additionally requires the dependencies defined in the `train` dependency group.
 
 ## Installation
 
@@ -87,6 +104,101 @@ uv sync --locked
 
 The project uses `uv` to manage dependencies and the virtual environment.
 
+## Lab 3: Model Training and Experiment Tracking
+
+### Dataset
+
+The project uses the **Oxford-IIIT Pet Dataset**, which contains images belonging to 37 different cat and dog breeds.
+
+The dataset is divided into training, validation and test sets. The training and validation sets are created from the official training data, while the official test set is kept separate for final evaluation.
+
+### Transfer Learning
+
+A pretrained **MobileNetV2** model with ImageNet weights is used as the starting point.
+
+The feature extraction layers are frozen and the final classification layer is replaced to predict the 37 pet categories.
+
+The images are resized to 224 × 224 pixels and normalized using ImageNet mean and standard deviation.
+
+### Experiment Tracking with MLflow
+
+MLflow is used to track training experiments, record hyperparameters and metrics, and register trained models.
+
+The experiments are stored in a Databricks-hosted MLflow tracking server.
+
+The tracked information includes:
+
+- Model hyperparameters.
+- Training and validation metrics.
+- Experiment runs.
+- Registered model versions.
+
+### Hyperparameter Optimization with Optuna
+
+Optuna is used to optimize the model's training hyperparameters.
+
+The optimization explores different configurations, including:
+
+- Optimizer.
+- Learning rate.
+- Batch size.
+
+The best configuration is retrained and registered in MLflow.
+
+### Model Selection and Evaluation
+
+The best registered model is selected based on validation accuracy.
+
+The selected model is evaluated on the official test set.
+
+The final selected model achieved:
+
+| Metric | Result |
+|---|---:|
+| Validation accuracy | 86.96% |
+| Test accuracy | 85.58% |
+
+The selected model is registered as version 2 and assigned the `champion` alias.
+
+### ONNX Export
+
+The selected model is exported to ONNX format using opset version 18.
+
+The exported model is validated by comparing its predictions with the original PyTorch model using `numpy.testing.assert_allclose`.
+
+The following artifacts are saved in the `model/` directory:
+
+- `model.onnx`: exported model used for production inference.
+- `class_labels.json`: mapping of output indices to class names.
+- `metadata.json`: information about the selected model and evaluation metrics.
+
+## Model Training
+
+Training dependencies can be installed using:
+
+```bash
+uv sync --group train
+```
+
+The training process uses Databricks as the remote MLflow tracking server.
+
+Create a `.env` file using `.env.example` as a reference and configure the required Databricks credentials:
+
+```dotenv
+MLFLOW_TRACKING_URI=databricks
+DATABRICKS_HOST=https://your-workspace.cloud.databricks.com
+DATABRICKS_TOKEN=your-token-here
+```
+
+The `.env` file must not be committed to the repository.
+
+Training and model selection are implemented in:
+
+- `training/prepare_data.py`
+- `training/model.py`
+- `training/train.py`
+- `training/select_model.py`
+
 ## Usage
 
 ### Command-Line Interface
@@ -102,10 +214,10 @@ uv run python -m cli.cli predict test.jpg
 Example output:
 
 ```text
-Predicted class: cat
+Predicted class: Boxer
 ```
 
-The prediction is randomly selected from the available classes (`cat` and `dog`).
+The prediction corresponds to one of the 37 categories in the Oxford-IIIT Pet Dataset.
 
 **2. Resize an image**
 
@@ -140,19 +252,29 @@ http://localhost:8000/docs
 | Method | Endpoint | Description |
 |---|---|---|
 | GET | `/` | Displays the application home page |
-| GET | `/health` | Checks whether the API is running |
+| GET | `/health` | Checks API status and returns model metadata |
 | POST | `/predict` | Predicts the class of an uploaded image |
 | POST | `/resize` | Resizes an uploaded image |
 
 The `/predict` endpoint accepts an image file and returns a JSON response containing the predicted class.
 
+Example:
+
+```json
+{
+  "prediction": "Boxer"
+}
+```
+
 The `/resize` endpoint accepts an image file and the desired width and height. It returns the resulting dimensions and a confirmation message.
+
+The ONNX model is loaded once when the FastAPI application starts, using its lifespan mechanism. Predictions are executed using ONNX Runtime.
 
 ### Graphical User Interface (Gradio)
 
 The application also provides a web-based interface built with Gradio.
 
-The GUI allows users to upload an image and obtain its predicted class by sending a request to the REST API.
+The GUI allows users to upload an image and obtain its predicted breed by sending a request to the REST API.
 
 To run the GUI locally, first install its dependencies:
 
@@ -194,7 +316,13 @@ To run the container:
 docker run -p 8000:8000 inakigarin/mlops-lab2:latest
 ```
 
-The API will then be available at `http://localhost:8000`.
+The API will then be available at:
+
+```text
+http://localhost:8000
+```
+
+The Docker image includes the ONNX model and its associated metadata, allowing the application to perform inference without requiring PyTorch in the production environment.
 
 ## Deployment
 
@@ -209,7 +337,7 @@ It consists of two independent services:
 
 The Gradio frontend communicates with the FastAPI backend through the `API_URL` environment variable.
 
-Both services are deployed independently and use Render's deployment hooks to support automated deployments.
+Both services are deployed independently and use Render deployment hooks to support automated deployments.
 
 ## Testing
 
@@ -223,12 +351,15 @@ make test
 
 The test suite covers:
 
-- Image classification and resizing logic.
+- Image preprocessing and classification.
+- ONNX Runtime inference.
 - CLI commands and their outputs.
 - API endpoints and HTTP responses.
+- Model loading and health checks.
 - Invalid images and image dimensions.
+- Image resizing functionality.
 
-Currently, the project contains 12 automated tests.
+The project currently contains **13 automated tests**, all passing.
 
 ## Code Quality and Development
 
@@ -250,6 +381,8 @@ To execute all quality checks:
 ```bash
 make all
 ```
+
+The project passes Black formatting checks, achieves a Pylint score of 10/10 and passes all 13 automated tests.
 
 ## Continuous Integration and Continuous Deployment (CI/CD)
 

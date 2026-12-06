@@ -38,7 +38,7 @@ demo = gr.Interface(
     inputs=gr.Image(type="filepath", label="Upload an image"),
     outputs=gr.Textbox(label="Predicted class"),
     title="Image Classification",
-    description="Upload an image to predict whether it contains a cat or a dog.",
+    description="Upload an image to classify it into one of 37 cat and dog breeds.",
 )
 
 
